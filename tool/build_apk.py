@@ -5,6 +5,7 @@ import argparse
 import re
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 
 
@@ -29,15 +30,35 @@ if not (APP_ROOT / "pubspec.yaml").is_file():
 
 build_type = "debug" if args.mode == "test" else "release"
 output_folder = "Test" if args.mode == "test" else "To be Uploaded"
-subprocess.run(
-    ["flutter", "build", "apk", f"--{build_type}"],
-    cwd=APP_ROOT,
-    check=True,
-)
+with tempfile.TemporaryDirectory(prefix="xeta-app-manager-") as temp_dir:
+    staged_app = Path(temp_dir) / "AppCode"
+    shutil.copytree(
+        APP_ROOT,
+        staged_app,
+        ignore=shutil.ignore_patterns(
+            ".dart_tool",
+            ".flutter-plugins-dependencies",
+            ".pub",
+            "build",
+            ".gradle",
+        ),
+    )
+    subprocess.run(
+        ["flutter", "build", "apk", f"--{build_type}"],
+        cwd=staged_app,
+        check=True,
+    )
 
-source = APP_ROOT / "build" / "app" / "outputs" / "flutter-apk" / f"app-{build_type}.apk"
-target_dir = OUTPUT_ROOT / output_folder
-target_dir.mkdir(parents=True, exist_ok=True)
-target = target_dir / f"{args.app_slug}-{args.mode}.apk"
-shutil.copy2(source, target)
+    source = (
+        staged_app
+        / "build"
+        / "app"
+        / "outputs"
+        / "flutter-apk"
+        / f"app-{build_type}.apk"
+    )
+    target_dir = OUTPUT_ROOT / output_folder
+    target_dir.mkdir(parents=True, exist_ok=True)
+    target = target_dir / f"{args.app_slug}-{args.mode}.apk"
+    shutil.copy2(source, target)
 print(target)

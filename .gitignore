@@ -9,3 +9,26 @@ __pycache__/
 **/*.jks
 **/*.keystore
 **/local.properties
+
+# Keys and secrets — NEVER commit
+*.json
+*.pem
+*.p12
+*.p8
+*secret*
+*credentials*
+*service_account*
+google-services.json
+GoogleService-Info.plist
+
+# Prompts and internal docs — NEVER commit
+*prompt*
+*Prompt*
+prompts/
+Prompts/
+*.docx
+*.doc
+*notes*
+*Notes*
+Logs and Other Internal Details/
+"Not Uploaded to Github"/
