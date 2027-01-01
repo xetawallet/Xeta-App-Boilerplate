@@ -13,6 +13,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   String _category = 'Public';
   List<String> _allApps = [];
+  Map<String, Map<String, dynamic>> _localApps = {};
   bool _loading = true;
 
   // Hardcoded split — matches folder names
@@ -35,15 +36,20 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _load() async {
     setState(() => _loading = true);
+    final local = await SheetsService.getLocalApps();
     final apps = await SheetsService.listAppNames();
     setState(() {
+      _localApps = {for (final app in local) app['name'].toString(): app};
       _allApps = apps;
       _loading = false;
     });
   }
 
   List<String> get _filtered => _allApps.where((a) {
-    final isPrivate = _privateApps.contains(a);
+    final localCategory = _localApps[a]?['category']?.toString();
+    final isPrivate =
+        localCategory == 'Private' ||
+        (localCategory == null && _privateApps.contains(a));
     return _category == 'Private' ? isPrivate : !isPrivate;
   }).toList();
 
@@ -51,13 +57,26 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('⚡ Xeta App Manager',
-            style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFE94560))),
+        title: Row(
+          children: const [
+            Icon(Icons.bolt_rounded, color: Color(0xFFE94560)),
+            SizedBox(width: 6),
+            Text(
+              'Xeta App Manager',
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                color: Color(0xFFE94560),
+              ),
+            ),
+          ],
+        ),
         actions: [
           IconButton(
             icon: const Icon(Icons.settings),
-            onPressed: () => Navigator.push(context,
-                MaterialPageRoute(builder: (_) => const SettingsScreen())),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const SettingsScreen()),
+            ),
           ),
         ],
       ),
@@ -66,62 +85,91 @@ class _HomeScreenState extends State<HomeScreen> {
           // Category toggle
           Padding(
             padding: const EdgeInsets.all(12),
-            child: Row(children: [
-              _catBtn('Public', const Color(0xFF0F3460)),
-              const SizedBox(width: 8),
-              _catBtn('Private', const Color(0xFF533483)),
-              const Spacer(),
-              ElevatedButton.icon(
-                onPressed: () => Navigator.push(context,
-                    MaterialPageRoute(builder: (_) => NewAppScreen(category: _category))),
-                icon: const Icon(Icons.add),
-                label: const Text('New App'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFE94560),
-                  foregroundColor: Colors.white,
+            child: Row(
+              children: [
+                _catBtn('Public', const Color(0xFF0F3460)),
+                const SizedBox(width: 8),
+                _catBtn('Private', const Color(0xFF533483)),
+                const Spacer(),
+                ElevatedButton.icon(
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => NewAppScreen(category: _category),
+                    ),
+                  ),
+                  icon: const Icon(Icons.add),
+                  label: const Text('New App'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFE94560),
+                    foregroundColor: Colors.white,
+                  ),
                 ),
-              ),
-            ]),
+              ],
+            ),
           ),
           // App list
           Expanded(
             child: _loading
-                ? const Center(child: CircularProgressIndicator(color: Color(0xFFE94560)))
+                ? const Center(
+                    child: CircularProgressIndicator(color: Color(0xFFE94560)),
+                  )
                 : _filtered.isEmpty
-                    ? Center(
-                        child: Text(
-                          'No apps found.\nCheck API key in Settings.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(color: Colors.white38),
-                        ))
-                    : RefreshIndicator(
-                        onRefresh: _load,
-                        child: ListView.builder(
-                          itemCount: _filtered.length,
-                          itemBuilder: (ctx, i) {
-                            final app = _filtered[i];
-                            return ListTile(
-                              leading: CircleAvatar(
-                                backgroundColor: _category == 'Private'
-                                    ? const Color(0xFF533483)
-                                    : const Color(0xFF0F3460),
-                                child: Text(app[0].toUpperCase(),
-                                    style: const TextStyle(color: Colors.white)),
+                ? Center(
+                    child: Text(
+                      'No apps found. Save an idea to start.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.white38),
+                    ),
+                  )
+                : RefreshIndicator(
+                    onRefresh: _load,
+                    child: ListView.builder(
+                      itemCount: _filtered.length,
+                      itemBuilder: (ctx, i) {
+                        final app = _filtered[i];
+                        return ListTile(
+                          leading: CircleAvatar(
+                            backgroundColor: _category == 'Private'
+                                ? const Color(0xFF533483)
+                                : const Color(0xFF0F3460),
+                            child: Text(
+                              app[0].toUpperCase(),
+                              style: const TextStyle(color: Colors.white),
+                            ),
+                          ),
+                          title: Text(
+                            app,
+                            style: const TextStyle(color: Colors.white),
+                          ),
+                          subtitle: Text(
+                            _localApps[app]?['cloud'] == true
+                                ? 'Phone + Google Sheets'
+                                : _localApps.containsKey(app)
+                                ? 'Phone only'
+                                : 'Google Sheets',
+                            style: const TextStyle(
+                              color: Colors.white38,
+                              fontSize: 11,
+                            ),
+                          ),
+                          trailing: const Icon(
+                            Icons.chevron_right,
+                            color: Colors.white38,
+                          ),
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => AppDetailScreen(
+                                appName: app,
+                                category: _category,
                               ),
-                              title: Text(app,
-                                  style: const TextStyle(color: Colors.white)),
-                              subtitle: Text(_category,
-                                  style: const TextStyle(color: Colors.white38, fontSize: 11)),
-                              trailing: const Icon(Icons.chevron_right, color: Colors.white38),
-                              onTap: () => Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                      builder: (_) => AppDetailScreen(
-                                          appName: app, category: _category))),
-                            );
-                          },
-                        ),
-                      ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
           ),
         ],
       ),
@@ -140,10 +188,13 @@ class _HomeScreenState extends State<HomeScreen> {
           borderRadius: BorderRadius.circular(8),
           border: selected ? Border.all(color: Colors.white30) : null,
         ),
-        child: Text(label,
-            style: TextStyle(
-                color: Colors.white,
-                fontWeight: selected ? FontWeight.bold : FontWeight.normal)),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: Colors.white,
+            fontWeight: selected ? FontWeight.bold : FontWeight.normal,
+          ),
+        ),
       ),
     );
   }

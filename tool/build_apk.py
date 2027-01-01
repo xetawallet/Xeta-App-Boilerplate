@@ -28,6 +28,15 @@ if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", args.app_slug):
 if not (APP_ROOT / "pubspec.yaml").is_file():
     raise SystemExit(f"Flutter project not found: {APP_ROOT}")
 
+version_text = (APP_ROOT / "pubspec.yaml").read_text(encoding="utf-8")
+version_match = re.search(
+    r"(?m)^version:\s*([0-9]+\.[0-9]+\.[0-9]+)(?:\+[0-9]+)?\s*$",
+    version_text,
+)
+if not version_match:
+    raise SystemExit(f"Could not read app version from {APP_ROOT / 'pubspec.yaml'}")
+app_version = version_match.group(1)
+
 build_type = "debug" if args.mode == "test" else "release"
 output_folder = "Test" if args.mode == "test" else "To be Uploaded"
 with tempfile.TemporaryDirectory(prefix="xeta-app-manager-") as temp_dir:
@@ -43,6 +52,13 @@ with tempfile.TemporaryDirectory(prefix="xeta-app-manager-") as temp_dir:
             ".gradle",
         ),
     )
+    key_dir = TEMPLATE_ROOT.parent.parent / "Xeta App Manager" / "keys"
+    key_files = sorted(key_dir.glob("*.json"))
+    if not key_files:
+        raise SystemExit(f"Google service account key not found in {key_dir}")
+    staged_key = staged_app / "assets" / "service_account.json"
+    staged_key.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(key_files[0], staged_key)
     subprocess.run(
         ["flutter", "build", "apk", f"--{build_type}"],
         cwd=staged_app,
@@ -59,6 +75,11 @@ with tempfile.TemporaryDirectory(prefix="xeta-app-manager-") as temp_dir:
     )
     target_dir = OUTPUT_ROOT / output_folder
     target_dir.mkdir(parents=True, exist_ok=True)
-    target = target_dir / f"{args.app_slug}-{args.mode}.apk"
+    base_name = f"{args.app_slug}-{args.mode}-v{app_version}"
+    target = target_dir / f"{base_name}.apk"
+    copy_index = 2
+    while target.exists():
+        target = target_dir / f"{base_name}-{copy_index}.apk"
+        copy_index += 1
     shutil.copy2(source, target)
 print(target)

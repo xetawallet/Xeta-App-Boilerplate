@@ -29,3 +29,6 @@ migrate_working_dir/
 /coverage/
 app.*.symbols
 app.*.map.json
+
+# Generated only for a local personal APK build
+assets/service_account.json

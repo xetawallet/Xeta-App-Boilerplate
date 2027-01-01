@@ -3,7 +3,8 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <application
         android:label="Xeta App Manager"
-        android:name="${applicationName}">
+        android:name="${applicationName}"
+        android:icon="@drawable/ic_launcher_bolt">
         <activity
             android:name=".MainActivity"
             android:exported="true"
